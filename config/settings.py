@@ -15,6 +15,7 @@ from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
+from shellui_django.admin_sso import admin_sso_from_env
 
 from config.cookies import cookie_name
 from config.s3utils import (
@@ -220,6 +221,8 @@ def _project_version():
 VERSION = _project_version()
 
 INSTALLED_APPS = [
+    # Before django.contrib.admin: its admin/login.html adds Connect with Shellui.
+    'shellui_django.admin_sso',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -235,6 +238,18 @@ INSTALLED_APPS = [
     'apps.hosting',
     'apps.actions',
 ]
+
+# Django admin sign-in with a Shellui identity staff account. Off until ADMIN_SSO_CLIENT_ID is set.
+SHELLUI_ADMIN_SSO = admin_sso_from_env(
+    {
+        'ADMIN_SSO_CLIENT_ID': os.getenv('ADMIN_SSO_CLIENT_ID', ''),
+        'ADMIN_SSO_CLIENT_SECRET': os.getenv('ADMIN_SSO_CLIENT_SECRET', ''),
+        'ADMIN_SSO_ISSUER': os.getenv('ADMIN_SSO_ISSUER', ''),
+        'ADMIN_SSO_JWKS': os.getenv('ADMIN_SSO_JWKS', ''),
+        'ADMIN_SSO_REDIRECT_URI': os.getenv('ADMIN_SSO_REDIRECT_URI', ''),
+    },
+    debug=DEBUG,
+)
 
 # Shellui Actions (webhook outbox)
 ACTIONS_OUTBOX_MAX_ATTEMPTS = _env_int('ACTIONS_OUTBOX_MAX_ATTEMPTS', 8)
