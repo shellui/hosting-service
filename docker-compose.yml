@@ -54,6 +54,7 @@ services:
       - hosting-service-data:/app/data
       - .:/app
     restart: unless-stopped
+    stop_grace_period: 45s
 
 volumes:
   hosting-service-data:
