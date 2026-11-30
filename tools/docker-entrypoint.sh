@@ -142,7 +142,9 @@ start_scheduler_processes() {
 PIDS=()
 STOP_SIGNAL=""
 # Marker read by tools/healthcheck.py: worker mode has no HTTP server.
-WORKER_MODE_MARKER="${WORKER_MODE_MARKER:-/tmp/hosting-worker-mode}"
+if [ -z "${WORKER_MODE_MARKER-}" ]; then
+  WORKER_MODE_MARKER="/tmp/hosting-worker-mode"
+fi
 
 
 stop_children() {
