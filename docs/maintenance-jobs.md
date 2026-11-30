@@ -15,14 +15,15 @@ Both jobs finish after one or two indexed queries when there is nothing to do.
 
 ## How it works
 
-The container starts two processes:
+The container starts three processes:
 
 - **Gunicorn**, the web app
-- a **Celery worker with an embedded beat** (`celery -A config worker --beat`). Beat sends each job on time. The worker runs it. One process with a pool of 2 threads means an hourly purge does not delay webhook retries.
+- a **Celery worker** (`celery -A config worker --pool threads`). It runs the jobs. The default concurrency is 2 threads, so an hourly purge never delays webhook retries
+- **Celery beat** (`celery -A config beat --scheduler celery.beat.Scheduler`). It sends each job on time. Beat uses an in-memory scheduler, not a schedule file. A restart starts a fresh schedule from the job definitions: a job whose tick fell during downtime waits until the next interval instead of running twice
 
 Redis is the message broker. The jobs are the same code as the `purge_expired_data` and `retry_webhooks` management commands.
 
-The entrypoint watches both processes. A `SIGTERM` (for example `docker stop` or a redeploy) is passed to both, so in-flight work finishes. If either process exits, the entrypoint stops the other and the container exits, so Docker or Coolify restarts it.
+The entrypoint watches all three processes. A `SIGTERM` (for example `docker stop` or a redeploy) is passed to all of them, so in-flight work finishes. If any process exits, the entrypoint stops the others and the container exits, so Docker or Coolify restarts it. Beat is a process of its own, not a child of the worker, so a Beat crash restarts the container.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

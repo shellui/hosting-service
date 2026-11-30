@@ -198,7 +198,6 @@ The same container runs `retry_webhooks` every minute and `purge_expired_data` e
 | `SCHEDULER_ENABLED` | `true` | `false` keeps the Celery worker out of this container |
 | `CELERY_BROKER_URL` | `REDIS_URL` | Broker for the jobs. The cache still needs `REDIS_URL` |
 | `CELERY_WORKER_CONCURRENCY` | `2` | Threads in the worker |
-| `CELERY_BEAT_SCHEDULE_FILE` | `/tmp/celerybeat-schedule` | Beat schedule file. Losing it on restart only resets the schedule |
 
 ## Shellui Actions
 
