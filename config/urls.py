@@ -14,6 +14,7 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
+from shellui_django.admin_sso.urls import admin_urlpatterns
 
 from apps.actions.company_deletion_views import CompanyDeletionView
 from apps.actions.scheduled_job_views import (
@@ -39,7 +40,7 @@ urlpatterns = [
     path('mcp', mcp_endpoint, name='mcp'),
 ]
 if getattr(settings, 'DJANGO_ADMIN_ENABLED', True):
-    urlpatterns.append(path('admin/', admin.site.urls))
+    urlpatterns.extend(admin_urlpatterns(admin.site))
 urlpatterns.extend([
     path('api/v1/actions/', include('apps.actions.urls')),
     path('api/v1/internal/company-deletions', CompanyDeletionView.as_view(), name='internal-company-deletions'),
