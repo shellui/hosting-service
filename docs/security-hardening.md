@@ -104,9 +104,15 @@ IPv6 rate-limit keys use the /64 prefix. Logs keep the full address.
 
 Gunicorn writes an access line with the method and the path. The line omits the query string and the Referer header, so `/?setup_token=…` is not copied to stdout.
 
+Hosted request logs store the path only. The query string is not written, so a value such as `code` or `setup_token` is not kept. Each app keeps at most `HOSTING_REQUEST_LOG_MAX_PER_APP` rows (default 5000).
+
 When `SENTRY_DSN` is set, events omit stack locals, request bodies, and cookies. Authorization, Cookie, and Referer headers are removed. Query strings are removed from the request URL before the event is sent.
 
 OpenTelemetry spans follow the same limit. SQL text keeps placeholders, not bound values. Authorization, cookies, and query parameters whose names look like secrets are removed before export. Span attributes carry company, user, agent, and deploy-token ids, not emails.
+
+## Container user
+
+The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv` so PID 1 is `appuser`. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset.
 
 ## Email-service URLs
 

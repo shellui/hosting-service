@@ -12,6 +12,7 @@ from rest_framework.request import Request
 from apps.authapi.authentication import IdentityJWKSAuthentication
 from apps.authapi.permissions import IsAuthenticatedPrincipal
 from apps.authapi.principal import principal_from_claims
+from apps.hosting.mcp_context import reset_mcp_approval_consumed, set_mcp_approval_consumed
 
 
 def _agent_claims(**extra):
@@ -77,9 +78,34 @@ class AgentBearerScopeTests(SimpleTestCase):
                 self.user = user
 
         permission = IsAuthenticatedPrincipal()
+        ask = principal_from_claims(_agent_claims(mcp_access='ask'))
         self.assertFalse(permission.has_permission(_Request('PUT', principal), None))
         self.assertTrue(permission.has_permission(_Request('GET', principal), None))
+        self.assertFalse(permission.has_permission(_Request('PUT', ask), None))
+        self.assertTrue(permission.has_permission(_Request('GET', ask), None))
         self.assertTrue(permission.has_permission(_Request('PUT', explicit), None))
+        self.assertTrue(permission.has_permission(_Request('HEAD', ask), None))
+        self.assertTrue(permission.has_permission(_Request('OPTIONS', ask), None))
+
+    def test_ask_write_is_allowed_only_after_consumed_approval(self):
+        class _Request:
+            def __init__(self, method, user):
+                self.method = method
+                self.user = user
+
+        ask = principal_from_claims(_agent_claims(mcp_access='ask'))
+        read_only = principal_from_claims(_agent_claims(mcp_access='read_only'))
+        unknown = principal_from_claims(_agent_claims(mcp_access='admin'))
+        permission = IsAuthenticatedPrincipal()
+        self.assertFalse(permission.has_permission(_Request('POST', ask), None))
+        token = set_mcp_approval_consumed(True)
+        try:
+            self.assertTrue(permission.has_permission(_Request('POST', ask), None))
+            self.assertFalse(permission.has_permission(_Request('POST', read_only), None))
+            self.assertFalse(permission.has_permission(_Request('DELETE', unknown), None))
+        finally:
+            reset_mcp_approval_consumed(token)
+        self.assertFalse(permission.has_permission(_Request('POST', ask), None))
 
     def test_rest_refuses_agent_bearer(self):
         with self.assertRaises(AuthenticationFailed) as ctx:

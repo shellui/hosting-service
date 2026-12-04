@@ -2,9 +2,16 @@ import json
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-# Write modes Identity puts on an agent access token. Anything else, including
-# a missing claim, is read-only.
-_AGENT_WRITE_ACCESS = frozenset({'full', 'ask'})
+
+def agent_may_write(access: str) -> bool:
+    """Non-safe methods: ``full`` always, ``ask`` only after a consumed MCP approval."""
+    if access == 'full':
+        return True
+    if access == 'ask':
+        from apps.hosting.mcp_context import mcp_approval_consumed
+
+        return mcp_approval_consumed()
+    return False
 
 
 def _agent_mcp_access(user) -> str | None:
@@ -28,7 +35,10 @@ class IsAuthenticatedPrincipal(BasePermission):
             return request.method in getattr(view, 'deploy_token_methods', ())
         agent_access = _agent_mcp_access(user)
         if agent_access is not None:
-            if agent_access not in _AGENT_WRITE_ACCESS and request.method not in SAFE_METHODS:
+            # Direct REST, including the artifact upload, accepts ``full`` only.
+            # An ``ask`` write is allowed only while POST /mcp is inside a view
+            # whose approval was already consumed.
+            if request.method not in SAFE_METHODS and not agent_may_write(agent_access):
                 return False
             return True
         auth = getattr(request, 'auth', None)

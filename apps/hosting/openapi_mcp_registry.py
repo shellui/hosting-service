@@ -269,7 +269,7 @@ MCP_SPECS: dict[str, _McpSpec] = {
         'Returns anonymized rows from app-host traffic (method, path, status, optional request id). '
         '`cursor` pages backward by id; `limit` is capped server-side.',
         'Read-only.',
-        notes='Recorded only for traffic on `{slug}.{HOSTING_APP_DOMAIN}` style hosts when `HOSTING_REQUEST_LOG_ENABLED` is true.',
+        notes='Recorded only for traffic on `{slug}.{HOSTING_APP_DOMAIN}` style hosts when `HOSTING_REQUEST_LOG_ENABLED` is true. The stored path has no query string.',
         agent=(
             'Lists recent HTTP requests for app_ref and returns status code, request path, and HTTP method for each row. '
             'Optional limit, cursor, status_min, and status_max page and filter the list.'

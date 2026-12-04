@@ -111,7 +111,11 @@ class HostedAppNavigationPolicyMiddleware:
 
 
 class HostedAppRequestLogMiddleware:
-    """Record one anonymized HTTP row per app-host request (bounded per app)."""
+    """Record one anonymized HTTP row per app-host request.
+
+    The stored path has no query string. ``record_hosted_request`` keeps the
+    per-app cap (``HOSTING_REQUEST_LOG_MAX_PER_APP``).
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -133,7 +137,7 @@ class HostedAppRequestLogMiddleware:
             record_hosted_request(
                 app=app,
                 method=request.method,
-                path=request.get_full_path(),
+                path=request.path,
                 status_code=getattr(response, 'status_code', 500) or 500,
                 request_id=getattr(request, 'request_id', '') or '',
             )

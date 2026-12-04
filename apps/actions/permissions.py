@@ -1,15 +1,14 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-# Same write modes as hosting: missing, read_only, and unknown values are read-only.
-_AGENT_WRITE_ACCESS = frozenset({'full', 'ask'})
+from apps.authapi.permissions import agent_may_write
 
 
 class ActionsAdminPermission(BasePermission):
     """
     Authenticated principals only; personal access tokens with ``pat_ro`` are read-only.
 
-    Agent callers are not company owners. A missing ``mcp_access`` claim, or any
-    value other than ``full`` or ``ask``, is read-only.
+    Agent callers are not company owners. ``full`` may write. ``ask`` may write
+    only through ``POST /mcp`` after that call has consumed an approval.
     """
 
     def has_permission(self, request, view):
@@ -21,6 +20,6 @@ class ActionsAdminPermission(BasePermission):
             return False
         if getattr(user, 'agent_id', None):
             access = str(claims.get('mcp_access') or 'read_only').strip().lower() or 'read_only'
-            if access not in _AGENT_WRITE_ACCESS and request.method not in SAFE_METHODS:
+            if request.method not in SAFE_METHODS and not agent_may_write(access):
                 return False
         return True
