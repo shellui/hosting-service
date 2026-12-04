@@ -3,6 +3,17 @@ import json
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 
+def agent_may_write(access: str) -> bool:
+    """Non-safe methods: ``full`` always, ``ask`` only after a consumed MCP approval."""
+    if access == 'full':
+        return True
+    if access == 'ask':
+        from apps.hosting.mcp_context import mcp_approval_consumed
+
+        return mcp_approval_consumed()
+    return False
+
+
 def _agent_mcp_access(user) -> str | None:
     """Return the agent access mode, or None when this caller is not an agent."""
     if not getattr(user, 'agent_id', None):
@@ -24,9 +35,10 @@ class IsAuthenticatedPrincipal(BasePermission):
             return request.method in getattr(view, 'deploy_token_methods', ())
         agent_access = _agent_mcp_access(user)
         if agent_access is not None:
-            # ``ask`` writes stay on POST /mcp, which can show an approval prompt.
-            # The direct upload and other non-safe routes accept ``full`` only.
-            if request.method not in SAFE_METHODS and agent_access != 'full':
+            # Direct REST, including the artifact upload, accepts ``full`` only.
+            # An ``ask`` write is allowed only while POST /mcp is inside a view
+            # whose approval was already consumed.
+            if request.method not in SAFE_METHODS and not agent_may_write(agent_access):
                 return False
             return True
         auth = getattr(request, 'auth', None)

@@ -112,7 +112,7 @@ OpenTelemetry spans follow the same limit. SQL text keeps placeholders, not boun
 
 ## Container user
 
-The published image has no `USER` instruction. The entrypoint starts as root so it can `chown` `/app/data` on an existing volume, then `setpriv` runs Gunicorn and Celery as `appuser`. A `USER appuser` line would skip that `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open for that reason.
+The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv` so PID 1 is `appuser`. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset.
 
 ## Email-service URLs
 

@@ -56,6 +56,8 @@ The image takes a mode as its command:
 | `worker` | only the worker with beat. No migrations, no web server. Needs `REDIS_URL` (`CELERY_BROKER_URL` alone is enough only with `DEBUG=true`) |
 | anything else | runs that command as `appuser`, for example `python manage.py createsuperuser` |
 
+The entrypoint chowns `/app/data` as root, then execs itself through `setpriv`. PID 1 is `appuser` in `web` and `worker` mode.
+
 ```yaml
 services:
   hosting-service:

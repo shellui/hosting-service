@@ -25,10 +25,10 @@ See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog
 
 ### 🔒 Security
 
-- An agent with `mcp_access` of `ask` cannot upload a deployment artifact. That write stays on `POST /mcp`, which can ask for approval. An agent with `mcp_access` of `full` can still upload.
+- An agent with `mcp_access` of `ask` cannot upload a deployment artifact or call other direct REST writes. An approved `ask` write through `POST /mcp` still runs, including Shellui Actions rules, and only after that approval is consumed. An agent with `mcp_access` of `full` can still upload.
 - Hosted request logs store the path only. The query string is not kept. The per-app cap is unchanged.
 - GitHub Actions are pinned to commit SHAs, and the gitleaks archive is checked before it is extracted.
-- The image entrypoint stays root only to chown `/app/data` and drop to `appuser` with `setpriv` before Gunicorn and Celery. There is no `USER` instruction, so existing Coolify volumes that are still root-owned keep working. Trivy `DS-0002` stays open for that reason.
+- The image entrypoint stays root only to chown `/app/data`, then execs itself through `setpriv` so PID 1 is `appuser`. Gunicorn and Celery run as that user. There is no `USER` instruction, so existing Coolify volumes that are still root-owned keep working. Trivy `DS-0002` stays open because the image user is unset.
 
 ## [0.14.3] - 2026-12-02
 
