@@ -150,7 +150,7 @@ docker run -d \
   shellui/hosting-service:0.8.2
 ```
 
-The entrypoint stays root only to chown `/app/data`, then execs itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Migrations, **Gunicorn** (`config.wsgi:application`), and the in-container scheduler run as that user. The image has no `USER` instruction, so a Coolify volume that is still root-owned can be chowned on boot. Trivy `DS-0002` stays open because the image user is unset. The image healthcheck passes as root and as a non-root uid. `REDIS_URL` is required when `DEBUG` is false. Env vars `GUNICORN_WORKERS` (default `2`), `GUNICORN_THREADS` (default `2`), and `GUNICORN_TIMEOUT` (default `120`) are passed through.
+The entrypoint stays root only to chown `/app/data`, then execs itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Migrations, **Gunicorn** (`config.wsgi:application`), and the in-container scheduler run as that user. The image has no `USER` instruction, so a Coolify volume that is still root-owned can be chowned on boot. Trivy `DS-0002` stays open because the image user is unset. The image healthcheck is `/usr/local/libexec/shellui-healthcheck.py`, owned by root, and it passes as root and as a non-root uid. `REDIS_URL` is required when `DEBUG` is false. Env vars `GUNICORN_WORKERS` (default `2`), `GUNICORN_THREADS` (default `2`), and `GUNICORN_TIMEOUT` (default `120`) are passed through.
 
 ### Post-deploy production config check
 

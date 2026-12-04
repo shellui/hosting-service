@@ -263,9 +263,32 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: shellui/hosting-service:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Healthcheck script is root-owned
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint python shellui/hosting-service:ci -c '
+          import os, stat
+          path = "/usr/local/libexec/shellui-healthcheck.py"
+          parent = "/usr/local/libexec"
+          st = os.stat(path)
+          mode = stat.S_IMODE(st.st_mode)
+          if st.st_uid != 0 or st.st_gid != 0 or mode != 0o755:
+              raise SystemExit("healthcheck owner or mode")
+          pst = os.stat(parent)
+          if pst.st_uid != 0 or stat.S_IMODE(pst.st_mode) & (stat.S_IWGRP | stat.S_IWOTH):
+              raise SystemExit("healthcheck directory is writable")
+          '
+          docker run --rm --user appuser --entrypoint python shellui/hosting-service:ci -c '
+          import os
+          path = "/usr/local/libexec/shellui-healthcheck.py"
+          if os.access(path, os.W_OK) or os.access(os.path.dirname(path), os.W_OK):
+              raise SystemExit("appuser can replace the healthcheck")
+          '
 
       - name: Build dev image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0

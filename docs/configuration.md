@@ -314,7 +314,7 @@ Scheduled-job instruments are in [Scheduled jobs](maintenance-jobs.md#openteleme
 
 ## Health check
 
-`GET /health/live` returns `200 ok` before host checks, the HTTPS redirect, sessions and the database. The Docker image runs `tools/healthcheck.py` against `http://127.0.0.1:8000/health/live` as its `HEALTHCHECK`, so Coolify and Docker need no extra config. It does not check Postgres or Redis. In worker mode it always passes. `GET /hosting/v1/health` stays the detailed status endpoint.
+`GET /health/live` returns `200 ok` before host checks, the HTTPS redirect, sessions and the database. The Docker image runs `/usr/local/libexec/shellui-healthcheck.py` (a root-owned copy of `tools/healthcheck.py`) against `http://127.0.0.1:8000/health/live` as its `HEALTHCHECK`, so Coolify and Docker need no extra config. It does not check Postgres or Redis. In worker mode it always passes. `GET /hosting/v1/health` stays the detailed status endpoint.
 
 ## Related
 
