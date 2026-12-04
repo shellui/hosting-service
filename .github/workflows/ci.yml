@@ -271,23 +271,41 @@ jobs:
       - name: Healthcheck script is root-owned
         run: |
           set -euo pipefail
-          docker run --rm --entrypoint python shellui/hosting-service:ci -c '
-          import os, stat
-          path = "/usr/local/libexec/shellui-healthcheck.py"
-          parent = "/usr/local/libexec"
-          st = os.stat(path)
+          test_json="$(docker inspect --format '{{json .Config.Healthcheck.Test}}' shellui/hosting-service:ci)"
+          docker run --rm -e HEALTHCHECK_TEST="$test_json" --entrypoint /usr/local/bin/python3 shellui/hosting-service:ci -c '
+          import json, os, stat
+          test = json.loads(os.environ["HEALTHCHECK_TEST"])
+          if test[:1] != ["CMD"]:
+              raise SystemExit("healthcheck must be exec form")
+          cmd = test[1:]
+          expected = ["/usr/local/bin/python3", "-I", "/usr/local/libexec/shellui-healthcheck.py"]
+          if cmd != expected:
+              raise SystemExit("unexpected healthcheck command")
+          interp = cmd[0]
+          if not interp.startswith("/") or interp.startswith("/app/") or interp == "/app":
+              raise SystemExit("healthcheck interpreter is PATH-relative or under /app")
+          script = "/usr/local/libexec/shellui-healthcheck.py"
+          st = os.stat(script)
           mode = stat.S_IMODE(st.st_mode)
           if st.st_uid != 0 or st.st_gid != 0 or mode != 0o755:
               raise SystemExit("healthcheck owner or mode")
-          pst = os.stat(parent)
-          if pst.st_uid != 0 or stat.S_IMODE(pst.st_mode) & (stat.S_IWGRP | stat.S_IWOTH):
-              raise SystemExit("healthcheck directory is writable")
+          for parent in ("/", "/usr", "/usr/local", "/usr/local/bin", "/usr/local/libexec"):
+              pst = os.stat(parent)
+              pmode = stat.S_IMODE(pst.st_mode)
+              if pst.st_uid != 0 or pmode & (stat.S_IWGRP | stat.S_IWOTH):
+                  raise SystemExit("healthcheck parent is writable")
           '
-          docker run --rm --user appuser --entrypoint python shellui/hosting-service:ci -c '
+          docker run --rm --user appuser --entrypoint /usr/local/bin/python3 shellui/hosting-service:ci -c '
           import os
-          path = "/usr/local/libexec/shellui-healthcheck.py"
-          if os.access(path, os.W_OK) or os.access(os.path.dirname(path), os.W_OK):
-              raise SystemExit("appuser can replace the healthcheck")
+          paths = [
+              "/usr/local/bin/python3",
+              "/usr/local/bin",
+              "/usr/local/libexec/shellui-healthcheck.py",
+              "/usr/local/libexec",
+          ]
+          for path in paths:
+              if path.startswith("/app/") or os.access(path, os.W_OK):
+                  raise SystemExit("appuser can replace the healthcheck interpreter or script")
           '
 
       - name: Build dev image

@@ -112,7 +112,7 @@ OpenTelemetry spans follow the same limit. SQL text keeps placeholders, not boun
 
 ## Container user
 
-The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset. Docker runs `/usr/local/libexec/shellui-healthcheck.py`, owned by root, so `appuser` cannot replace the script the healthcheck executes. That check passes as root and as a non-root uid.
+The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset. Docker runs `/usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py`. Both paths are outside `/app` and owned by root, so `appuser` cannot replace the interpreter or the script. That check passes as root and as a non-root uid.
 
 ## Email-service URLs
 

@@ -102,8 +102,10 @@ EXPOSE 8000
 # Coolify and Docker pick this up with no config. Worker mode passes (see the script).
 # start-period covers migrations and check --deploy on first boot; start-interval
 # probes every 5s during it, so a new deploy turns healthy quickly.
+# Absolute interpreter plus -I: PATH must not select /app/.venv/bin/python, which
+# appuser can replace, and the check ignores PYTHONPATH and the user site.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
-  CMD ["python", "/usr/local/libexec/shellui-healthcheck.py"]
+  CMD ["/usr/local/bin/python3", "-I", "/usr/local/libexec/shellui-healthcheck.py"]
 
 # Root only to chown /app/data, then the entrypoint execs itself through
 # setpriv --no-new-privs. PID 1 is appuser and cannot gain new privileges.

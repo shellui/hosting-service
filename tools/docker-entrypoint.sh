@@ -22,8 +22,8 @@
 # through setpriv --no-new-privs, so PID 1 is appuser and cannot gain new
 # privileges. Gunicorn and Celery run as that user.
 # USER is unset so an existing root-owned Coolify volume can still be chowned.
-# The image healthcheck is a root-owned copy at /usr/local/libexec/shellui-healthcheck.py.
-# It passes as root (no USER) and as a non-root uid. appuser cannot replace it.
+# The image healthcheck is /usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py.
+# Both paths are outside /app. It passes as root (no USER) and as a non-root uid.
 #
 # Supervision: gunicorn, the Celery worker, and Celery beat run as children of this
 # script. A SIGTERM or SIGINT is forwarded to all of them. If a child ignores SIGTERM, it is

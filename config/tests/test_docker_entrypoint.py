@@ -402,7 +402,11 @@ class DockerEntrypointTests(SimpleTestCase):
         self.assertNotIn('\nUSER ', '\n' + final)
         self.assertIn('DS-0002', final)
         self.assertIn('ENTRYPOINT ["/app/tools/docker-entrypoint.sh"]', final)
-        self.assertIn('CMD ["python", "/usr/local/libexec/shellui-healthcheck.py"]', final)
+        self.assertIn(
+            'CMD ["/usr/local/bin/python3", "-I", "/usr/local/libexec/shellui-healthcheck.py"]',
+            final,
+        )
+        self.assertNotIn('CMD ["python"', final)
         self.assertNotIn('"/app/tools/healthcheck.py"', final)
         root_install = 'chown root:root /usr/local/libexec /usr/local/libexec/shellui-healthcheck.py'
         self.assertLess(final.index('chown -R appuser:appuser /app'), final.index(root_install))
