@@ -77,8 +77,11 @@ class AgentBearerScopeTests(SimpleTestCase):
                 self.user = user
 
         permission = IsAuthenticatedPrincipal()
+        ask = principal_from_claims(_agent_claims(mcp_access='ask'))
         self.assertFalse(permission.has_permission(_Request('PUT', principal), None))
         self.assertTrue(permission.has_permission(_Request('GET', principal), None))
+        self.assertFalse(permission.has_permission(_Request('PUT', ask), None))
+        self.assertTrue(permission.has_permission(_Request('GET', ask), None))
         self.assertTrue(permission.has_permission(_Request('PUT', explicit), None))
 
     def test_rest_refuses_agent_bearer(self):

@@ -384,6 +384,16 @@ class DirectUploadAgentChecksTests(TestCase):
             )
         self.assertEqual(response.status_code, 403)
 
+    def test_an_ask_agent_cannot_upload(self):
+        token = _agent_token(agent_id=self.agent_id, company_id=self.company_id, mcp_access='ask')
+        with patch(
+            'apps.hosting.mcp_revocation.fetch_revocation_payload',
+            return_value={'revoked_agent_ids': []},
+        ):
+            response = self._put(token)
+        self.assertEqual(response.status_code, 403, response.content)
+        self._assert_nothing_stored()
+
     def test_a_read_only_agent_cannot_upload(self):
         token = _agent_token(agent_id=self.agent_id, company_id=self.company_id, mcp_access='read_only')
         with patch(

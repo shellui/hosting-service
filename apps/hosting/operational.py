@@ -30,7 +30,8 @@ def _dns_verification_token(*, company_id: int, app_id: uuid.UUID, hostname: str
 
 
 def _sanitize_path(path: str, *, max_len: int = 2048) -> str:
-    raw = path or ''
+    """Keep the path only. Query strings and fragments are not stored."""
+    raw = (path or '').split('#', 1)[0].split('?', 1)[0]
     if len(raw) > max_len:
         return raw[: max_len - 3] + '...'
     return raw

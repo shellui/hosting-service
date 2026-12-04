@@ -98,4 +98,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
   CMD ["python", "/app/tools/healthcheck.py"]
 
+# Root entrypoint: chown /app/data, then setpriv to appuser for gunicorn and Celery.
+# No USER instruction. A blanket USER appuser skips that chown and breaks existing
+# Coolify volumes that are still root-owned. Trivy DS-0002 stays open for that reason.
 ENTRYPOINT ["/app/tools/docker-entrypoint.sh"]

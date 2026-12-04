@@ -9,9 +9,9 @@ The production image on Docker Hub is:
 - **Base**: `python:3.14-slim`
 - **Port**: 8000
 - **Entrypoint**: `/app/tools/docker-entrypoint.sh`
-- **App user**: `appuser` (non-root)
+- **App user**: `appuser` for Gunicorn and Celery
 
-After preparing `/app/data` as root, the entrypoint runs migrations, Gunicorn, and a Celery worker as `appuser`.
+The entrypoint starts as root only to `chown` `/app/data`, then uses `setpriv` so migrations, Gunicorn, and Celery run as `appuser`. The image has no `USER` instruction. That keeps a root-owned Coolify volume writable. Trivy `DS-0002` stays open for that reason.
 
 ## Run the image
 

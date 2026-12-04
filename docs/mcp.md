@@ -59,7 +59,7 @@ Company scope always comes from the JWT `company_id`, never from a query paramet
 ### Logs
 
 - `GET /hosting/v1/apps/{app_ref}/logs/runtime` returns `source: none` and an explicit `unavailable_reason` because static hosting has no process logs in this release.
-- `GET /hosting/v1/apps/{app_ref}/logs/requests` pages backward with `cursor` and `limit` (server-capped). Rows come from app-subdomain traffic when `HOSTING_REQUEST_LOG_ENABLED` is true. They include method, path, and status only.
+- `GET /hosting/v1/apps/{app_ref}/logs/requests` pages backward with `cursor` and `limit` (server-capped). Rows come from app-subdomain traffic when `HOSTING_REQUEST_LOG_ENABLED` is true. They include method, path, and status only. The path has no query string.
 
 ## MCP endpoint
 

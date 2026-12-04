@@ -406,6 +406,32 @@ class DockerEntrypointTests(SimpleTestCase):
         self.assertIn('worker mode needs REDIS_URL', result.stderr)
         self.assertFalse(self.started('celery'))
 
+    def test_web_and_worker_commands_run_as_appuser(self):
+        """Gunicorn and Celery start through setpriv. The image user stays root for chown."""
+        dockerfile = (Path(settings.BASE_DIR) / 'Dockerfile').read_text()
+        final = dockerfile.rsplit('\nFROM ', 1)[-1]
+        self.assertNotIn('\nUSER ', '\n' + final)
+        self.assertIn('DS-0002', final)
+        self.assertIn('ENTRYPOINT ["/app/tools/docker-entrypoint.sh"]', final)
+
+        script = ENTRYPOINT.read_text()
+        self.assertIn(
+            'setpriv --reuid="${APP_USER}" --regid="${APP_USER}" --init-groups --',
+            script,
+        )
+        launches = []
+        for line in script.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith('#'):
+                continue
+            if 'ARGS=(' in stripped:
+                continue
+            if 'GUNICORN_ARGS' in stripped or 'WORKER_ARGS' in stripped or 'BEAT_ARGS' in stripped:
+                launches.append(stripped)
+        self.assertGreaterEqual(len(launches), 4, launches)
+        for line in launches:
+            self.assertIn('${AS_APP[@]}', line, line)
+
     def test_other_command_runs_as_given(self):
         # Not gated on REDIS_URL, so an operator can still run check --deploy or
         # createsuperuser in a misconfigured production container.
