@@ -21,13 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
-## [Unreleased]
+## [0.14.4] - 2026-12-04
 
 ### 🔒 Security
 
 - An agent with `mcp_access` of `ask` cannot upload a deployment artifact or call other direct REST writes. An approved `ask` write through `POST /mcp` still runs, including Shellui Actions rules, and only after that approval is consumed. An agent with `mcp_access` of `full` can still upload.
 - Hosted request logs store the path only. The query string is not kept. The per-app cap is unchanged.
-- GitHub Actions are pinned to commit SHAs, and the gitleaks archive is checked before it is extracted.
 - The image entrypoint stays root only to chown `/app/data`, then execs itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Gunicorn and Celery run as that user. There is no `USER` instruction, so existing Coolify volumes that are still root-owned keep working. Trivy `DS-0002` stays open because the image user is unset. Docker runs `/usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py`. Both paths are outside `/app` and owned by root, so `appuser` cannot replace the interpreter or the script. That check passes as root and as a non-root uid.
 - `shellui-django` 0.10.3 records each Shellui admin sign-in in `shellui_admin_sso_adminssosession` (migration `0002_adminssosession`). Run `migrate`. Identity back-channel logout deletes those sessions. A `staff_revoked` logout also sets `is_active`, `is_staff`, and `is_superuser` to false. The next Shellui sign-in does not turn the row back on. A local operator sets `is_active` to true, and the person signs in again. MCP response masking also redacts `passwd`, `otp`, `totp`, `pwd`, `passcode`, `pincode`, `session`, `cookie`, `pin`, and `cvv`.
 
