@@ -98,8 +98,10 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
   CMD ["python", "/app/tools/healthcheck.py"]
 
-# Root only to chown /app/data, then the entrypoint execs itself through setpriv.
-# PID 1 is appuser. No USER instruction: a blanket USER appuser skips that chown
+# Root only to chown /app/data, then the entrypoint execs itself through
+# setpriv --no-new-privs. PID 1 is appuser and cannot gain new privileges.
+# No USER instruction: a blanket USER appuser skips that chown
 # and breaks existing Coolify volumes that are still root-owned.
 # Trivy DS-0002 stays open because the image user is unset.
+# The healthcheck passes as root and as a non-root uid.
 ENTRYPOINT ["/app/tools/docker-entrypoint.sh"]

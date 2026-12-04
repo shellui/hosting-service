@@ -112,7 +112,7 @@ OpenTelemetry spans follow the same limit. SQL text keeps placeholders, not boun
 
 ## Container user
 
-The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv` so PID 1 is `appuser`. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset.
+The published image has no `USER` instruction. The entrypoint stays root only long enough to `chown` `/app/data`, then `exec`s itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Gunicorn and Celery run as that user. A `USER appuser` line would skip the `chown` and break Coolify volumes that are still root-owned. Trivy `DS-0002` stays open because the image user is unset. `tools/healthcheck.py` passes when it runs as root and when it runs as a non-root uid.
 
 ## Email-service URLs
 

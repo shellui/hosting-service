@@ -1,6 +1,9 @@
 """tools/healthcheck.py worker-mode marker."""
 
 import importlib.util
+import os
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -37,3 +40,49 @@ class HealthcheckWorkerModeTests(SimpleTestCase):
     def test_main_passes_when_the_marker_is_present(self):
         self.marker.write_text('')
         self.assertEqual(self.module.main(), 0)
+
+    def test_script_passes_as_root_and_as_non_root(self):
+        """Docker runs this as root when USER is unset, and as the container uid otherwise."""
+        if not shutil.which('sudo') or not os.path.isfile('/usr/bin/python3'):
+            self.skipTest('sudo and /usr/bin/python3 are required')
+        probe = subprocess.run(['sudo', '-n', 'true'], capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest('passwordless sudo is required')
+        self.marker.parent.chmod(0o755)
+        script = Path(settings.BASE_DIR) / 'tools' / 'healthcheck.py'
+        for user, expect_root in (('root', True), ('nobody', False)):
+            with self.subTest(user=user):
+                uid = subprocess.run(
+                    ['sudo', '-n', '-u', user, '/usr/bin/python3', '-c', 'import os; print(os.geteuid())'],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=True,
+                )
+                self.assertEqual(uid.stdout.strip() == '0', expect_root, uid.stdout)
+                if self.marker.exists():
+                    self.marker.unlink()
+                missing = self._run_healthcheck(user, script)
+                self.assertEqual(missing.returncode, 1, missing.stderr)
+                self.assertIn('healthcheck failed:', missing.stderr)
+                self.marker.write_text('')
+                self.marker.chmod(0o644)
+                present = self._run_healthcheck(user, script)
+                self.assertEqual(present.returncode, 0, present.stderr)
+
+    def _run_healthcheck(self, user, script):
+        return subprocess.run(
+            [
+                'sudo',
+                '-n',
+                '-u',
+                user,
+                'env',
+                f'WORKER_MODE_MARKER={self.marker}',
+                '/usr/bin/python3',
+                str(script),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )

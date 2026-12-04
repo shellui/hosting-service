@@ -431,7 +431,8 @@ class DockerEntrypointTests(SimpleTestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         setpriv_lines = [line for line in self.calls() if line.startswith('setpriv ')]
         self.assertEqual(setpriv_lines, [
-            line for line in setpriv_lines if '--reuid=appuser' in line and str(ENTRYPOINT) in line
+            line for line in setpriv_lines
+            if '--no-new-privs' in line and '--reuid=appuser' in line and str(ENTRYPOINT) in line
         ])
         self.assertEqual(len(setpriv_lines), 1, self.calls())
         self.assertTrue(self.started('gunicorn'))
