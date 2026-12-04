@@ -42,14 +42,23 @@ class HealthcheckWorkerModeTests(SimpleTestCase):
         self.assertEqual(self.module.main(), 0)
 
     def test_script_passes_as_root_and_as_non_root(self):
-        """Docker runs this as root when USER is unset, and as the container uid otherwise."""
+        """Docker runs this as root when USER is unset, and as the container uid otherwise.
+
+        The checkout is not world-readable on GitHub runners, so the script and marker
+        are copied under a public temp directory before the non-root run.
+        """
         if not shutil.which('sudo') or not os.path.isfile('/usr/bin/python3'):
             self.skipTest('sudo and /usr/bin/python3 are required')
         probe = subprocess.run(['sudo', '-n', 'true'], capture_output=True)
         if probe.returncode != 0:
             self.skipTest('passwordless sudo is required')
-        self.marker.parent.chmod(0o755)
-        script = Path(settings.BASE_DIR) / 'tools' / 'healthcheck.py'
+        public = Path(tempfile.mkdtemp(prefix='healthcheck-uid-'))
+        self.addCleanup(shutil.rmtree, public, ignore_errors=True)
+        public.chmod(0o755)
+        script = public / 'healthcheck.py'
+        shutil.copyfile(Path(settings.BASE_DIR) / 'tools' / 'healthcheck.py', script)
+        script.chmod(0o644)
+        marker = public / 'hosting-worker-mode'
         for user, expect_root in (('root', True), ('nobody', False)):
             with self.subTest(user=user):
                 uid = subprocess.run(
@@ -60,17 +69,17 @@ class HealthcheckWorkerModeTests(SimpleTestCase):
                     check=True,
                 )
                 self.assertEqual(uid.stdout.strip() == '0', expect_root, uid.stdout)
-                if self.marker.exists():
-                    self.marker.unlink()
-                missing = self._run_healthcheck(user, script)
+                if marker.exists():
+                    marker.unlink()
+                missing = self._run_healthcheck(user, script, marker)
                 self.assertEqual(missing.returncode, 1, missing.stderr)
                 self.assertIn('healthcheck failed:', missing.stderr)
-                self.marker.write_text('')
-                self.marker.chmod(0o644)
-                present = self._run_healthcheck(user, script)
+                marker.write_text('')
+                marker.chmod(0o644)
+                present = self._run_healthcheck(user, script, marker)
                 self.assertEqual(present.returncode, 0, present.stderr)
 
-    def _run_healthcheck(self, user, script):
+    def _run_healthcheck(self, user, script, marker):
         return subprocess.run(
             [
                 'sudo',
@@ -78,7 +87,7 @@ class HealthcheckWorkerModeTests(SimpleTestCase):
                 '-u',
                 user,
                 'env',
-                f'WORKER_MODE_MARKER={self.marker}',
+                f'WORKER_MODE_MARKER={marker}',
                 '/usr/bin/python3',
                 str(script),
             ],
