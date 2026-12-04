@@ -19,8 +19,11 @@
 # keep it out of the web container. See docs/maintenance-jobs.md.
 #
 # This process stays root only to chown the data directory. It then execs itself
-# through setpriv, so PID 1 is appuser. Gunicorn and Celery run as that user.
+# through setpriv --no-new-privs, so PID 1 is appuser and cannot gain new
+# privileges. Gunicorn and Celery run as that user.
 # USER is unset so an existing root-owned Coolify volume can still be chowned.
+# The image healthcheck is /usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py.
+# Both paths are outside /app. It passes as root (no USER) and as a non-root uid.
 #
 # Supervision: gunicorn, the Celery worker, and Celery beat run as children of this
 # script. A SIGTERM or SIGINT is forwarded to all of them. If a child ignores SIGTERM, it is
@@ -40,7 +43,7 @@ log() {
 # receives signals itself. runuser forks and SIGKILLs the child 2 seconds after a
 # SIGTERM, which cuts graceful shutdown short.
 AS_APP=(
-  setpriv --reuid="${APP_USER}" --regid="${APP_USER}" --init-groups --
+  setpriv --no-new-privs --reuid="${APP_USER}" --regid="${APP_USER}" --init-groups --
   env HOME="/home/${APP_USER}" USER="${APP_USER}"
 )
 

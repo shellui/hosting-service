@@ -402,6 +402,15 @@ class DockerEntrypointTests(SimpleTestCase):
         self.assertNotIn('\nUSER ', '\n' + final)
         self.assertIn('DS-0002', final)
         self.assertIn('ENTRYPOINT ["/app/tools/docker-entrypoint.sh"]', final)
+        self.assertIn(
+            'CMD ["/usr/local/bin/python3", "-I", "/usr/local/libexec/shellui-healthcheck.py"]',
+            final,
+        )
+        self.assertNotIn('CMD ["python"', final)
+        self.assertNotIn('"/app/tools/healthcheck.py"', final)
+        root_install = 'chown root:root /usr/local/libexec /usr/local/libexec/shellui-healthcheck.py'
+        self.assertLess(final.index('chown -R appuser:appuser /app'), final.index(root_install))
+        self.assertIn('chmod 0755 /usr/local/libexec /usr/local/libexec/shellui-healthcheck.py', final)
 
         id_calls = self.tmp / 'id-calls'
         (self.tmp / 'bin' / 'id').write_text(
@@ -431,7 +440,8 @@ class DockerEntrypointTests(SimpleTestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         setpriv_lines = [line for line in self.calls() if line.startswith('setpriv ')]
         self.assertEqual(setpriv_lines, [
-            line for line in setpriv_lines if '--reuid=appuser' in line and str(ENTRYPOINT) in line
+            line for line in setpriv_lines
+            if '--no-new-privs' in line and '--reuid=appuser' in line and str(ENTRYPOINT) in line
         ])
         self.assertEqual(len(setpriv_lines), 1, self.calls())
         self.assertTrue(self.started('gunicorn'))

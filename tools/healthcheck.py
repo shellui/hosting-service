@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Container health check (Dockerfile HEALTHCHECK): GET /health/live on the local gunicorn.
+"""Container health check: GET /health/live on the local gunicorn.
+
+The image copies this file to /usr/local/libexec/shellui-healthcheck.py and
+chowns that copy root:root. Docker HEALTHCHECK runs it with
+/usr/local/bin/python3 -I, not a PATH lookup into /app/.venv. With no USER
+instruction the check runs as root, so it must not execute a file under /app.
 
 Web mode: gunicorn always binds 0.0.0.0:8000 (tools/docker-entrypoint.sh), so the port is
 fixed on purpose; a PORT env set by a platform does not move gunicorn. /health/live answers

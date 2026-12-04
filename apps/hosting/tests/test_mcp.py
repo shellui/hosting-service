@@ -323,6 +323,94 @@ class McpEndpointTests(TestCase):
         self.assertEqual(body['name'], 'ask-created')
         self.assertTrue(App.objects.filter(company_id=42, name='ask-created').exists())
 
+    def _rpc_with_approval(self, name, arguments, *, consumed):
+        from apps.hosting import mcp_views
+
+        def _approved(payload, use_mcp_approval_protocol=True):
+            payload['approval_id'] = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            return 'approved'
+
+        token = _agent_token(agent_id=self.agent_id, mcp_access='ask')
+        with (
+            patch('apps.hosting.mcp_views.approval_state', _approved),
+            patch('apps.hosting.mcp_views.consume_approval', return_value=consumed),
+        ):
+            mcp_views._server = None
+            try:
+                return self._rpc(
+                    'tools/call',
+                    {'name': name, 'arguments': arguments},
+                    token=token,
+                )
+            finally:
+                mcp_views._server = None
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_approved_delete_app(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import App
+
+        app = App.objects.create(
+            name='ask-delete',
+            slug='ask-delete',
+            company_id=42,
+            display_name='Delete me',
+            created_by_id=0,
+        )
+        response = self._rpc_with_approval(
+            'hosting_delete_apps',
+            {'app_ref': app.slug},
+            consumed=True,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        self.assertFalse(App.objects.filter(pk=app.pk).exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_approved_create_preview(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import AccessStatus, App, CompanyHostingAccess
+
+        CompanyHostingAccess.objects.create(company_id=42, status=AccessStatus.APPROVED)
+        response = self._rpc_with_approval(
+            'hosting_create_preview',
+            {
+                'display_name': 'Approved preview',
+                'app_version': '1.2.3',
+                'shellui_version': '0.5.0',
+            },
+            consumed=True,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        body = json.loads(result['content'][0]['text'])
+        self.assertTrue(body['slug'])
+        self.assertTrue(App.objects.filter(company_id=42, slug=body['slug']).exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_consume_approval_false_does_not_run_the_write(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import App
+
+        app = App.objects.create(
+            name='ask-kept',
+            slug='ask-kept',
+            company_id=42,
+            display_name='Keep me',
+            created_by_id=0,
+        )
+        response = self._rpc_with_approval(
+            'hosting_delete_apps',
+            {'app_ref': app.slug},
+            consumed=False,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertTrue(result.get('isError'), result)
+        self.assertTrue(App.objects.filter(pk=app.pk).exists())
+
     @patch('apps.authapi.authentication.get_jwks_client')
     def test_ask_action_rule_requires_a_consumed_approval(self, mock_jwks):
         mock_jwks.return_value.get_signing_key.return_value = None
