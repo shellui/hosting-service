@@ -6,6 +6,7 @@ from rest_framework.request import Request
 from apps.actions.admin_scope import require_staff_or_company_owner
 from apps.actions.permissions import ActionsAdminPermission
 from apps.authapi.principal import HostingPrincipal, principal_from_claims
+from apps.hosting.mcp_context import reset_mcp_approval_consumed, set_mcp_approval_consumed
 
 
 def _agent(**extra):
@@ -38,6 +39,18 @@ class ActionsAgentPermissionTests(SimpleTestCase):
     def test_full_access_may_write(self):
         user = _agent(mcp_access='full')
         self.assertTrue(ActionsAdminPermission().has_permission(_Request('POST', user), None))
+
+    def test_ask_write_requires_a_consumed_approval(self):
+        user = _agent(mcp_access='ask')
+        permission = ActionsAdminPermission()
+        self.assertFalse(permission.has_permission(_Request('POST', user), None))
+        self.assertTrue(permission.has_permission(_Request('GET', user), None))
+        token = set_mcp_approval_consumed(True)
+        try:
+            self.assertTrue(permission.has_permission(_Request('POST', user), None))
+        finally:
+            reset_mcp_approval_consumed(token)
+        self.assertFalse(permission.has_permission(_Request('POST', user), None))
 
     def test_unknown_mcp_access_is_read_only(self):
         user = _agent(mcp_access='admin')

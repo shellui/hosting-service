@@ -179,6 +179,34 @@ class OperationalApiTests(TestCase):
         self.assertEqual(results[0]['method'], 'GET')
         self.assertEqual(results[0]['request_id'], 'rid-1')
 
+    @override_settings(ALLOWED_HOSTS=['*'], SECURE_SSL_REDIRECT=False)
+    def test_live_app_host_stores_path_without_query(self):
+        from django.conf import settings
+
+        middleware = list(settings.MIDDLEWARE)
+        log_at = middleware.index('apps.hosting.middleware.HostedAppRequestLogMiddleware')
+        serve_at = middleware.index('apps.hosting.middleware.HostedAppServeMiddleware')
+        self.assertLess(log_at, serve_at)
+
+        response = self.client.get('/?code=secret', HTTP_HOST='my-app.apps.example.com')
+        self.assertEqual(response.status_code, 404)
+        rows = list(HostedAppRequestLog.objects.filter(app=self.app))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].path, '/')
+        self.assertNotIn('code', rows[0].path)
+        self.assertNotIn('secret', rows[0].path)
+        self.assertNotIn('?', rows[0].path)
+
+        listed = self.client.get(
+            f'/hosting/v1/apps/{self.app.slug}/logs/requests',
+            **self._auth(),
+        )
+        self.assertEqual(listed.status_code, 200)
+        body = listed.json()
+        self.assertEqual(body['results'][0]['path'], '/')
+        self.assertNotIn('secret', listed.content.decode())
+        self.assertNotIn('code=', listed.content.decode())
+
     def test_deploy_token_blocked(self):
         from apps.hosting.deploy_tokens import create_deploy_token
 

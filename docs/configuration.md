@@ -85,7 +85,7 @@ See [JWT and claim trust](claim-trust.md).
 | `HOSTING_ALLOW_ANY_HOST` | same as `DEBUG` | Accept any `Host` header. Leave this off in production |
 | `HOSTING_PREVIEW_TTL_DAYS` | `7` | Days added to `expires_at` when a preview finalize succeeds |
 | `HOSTING_SERVE_CACHE_TTL_SECONDS` | `45` | In-process cache of slug-to-app lookups. `0` disables it. Cleared on finalize and rollback |
-| `HOSTING_REQUEST_LOG_ENABLED` | `true` | When true, records one anonymized row per HTTP response on app subdomains (method, path, status, optional request id) for operations APIs |
+| `HOSTING_REQUEST_LOG_ENABLED` | `true` | When true, records one anonymized row per HTTP response on app subdomains (method, path with no query string, status, optional request id) for operations APIs |
 | `HOSTING_REQUEST_LOG_MAX_PER_APP` | `5000` | Deletes oldest rows after this many per app |
 | `HOSTING_REQUEST_LOG_PAGE_MAX` | `200` | Maximum `limit` on `GET .../logs/requests` |
 | `HOSTING_RUNTIME_LOG_MAX_LINES` | `500` | Upper cap on the `limit` query for `GET .../logs/runtime` (response stays empty until a runtime exists) |
@@ -266,7 +266,7 @@ Leave `ROOT_REDIRECT_URL` empty when this process should show the hosting landin
 
 With `ADMIN_SSO_CLIENT_ID` and `ADMIN_SSO_CLIENT_SECRET` set, `/admin/` shows **Connect with Shellui** first. Staff sign in on identity with their email, password and authenticator code, and the service checks the RS256 `id_token` (issuer, audience, nonce, `amr` with `otp`, and `is_staff` or `is_superuser`). Users are matched by identity subject. Staff flags follow identity on every sign-in. The username and password form stays below the button for accounts made with `createsuperuser`. Without a client ID only that form is shown.
 
-Register the service on identity as an `OIDC_CLIENTS` entry with `"shellui_staff_admin": true` and the redirect URI `https://<service host>/admin/sso/callback/`. `ADMIN_SSO_ISSUER` is the identity origin, `https://id.shellui.com` by default. `ADMIN_SSO_JWKS` pins its JWKS on one line. Empty fetches `{issuer}/.well-known/jwks.json`. Set `ADMIN_SSO_REDIRECT_URI` in production to the registered callback URL, so it does not depend on the `Host` header or proxy settings. An identity superuser is a superuser here too. Run `migrate` once: it adds the `shellui_admin_sso_adminssolink` table. See `docs/admin-sso.md` in [shellui-django](https://github.com/shellui/django-commons).
+Register the service on identity as an `OIDC_CLIENTS` entry with `"shellui_staff_admin": true` and the redirect URI `https://<service host>/admin/sso/callback/`. `ADMIN_SSO_ISSUER` is the identity origin, `https://id.shellui.com` by default. `ADMIN_SSO_JWKS` pins its JWKS on one line. Empty fetches `{issuer}/.well-known/jwks.json`. Set `ADMIN_SSO_REDIRECT_URI` in production to the registered callback URL, so it does not depend on the `Host` header or proxy settings. An identity superuser is a superuser here too. Run `migrate`. It adds `shellui_admin_sso_adminssolink` and `shellui_admin_sso_adminssosession`. See `docs/admin-sso.md` in [shellui-django](https://github.com/shellui/django-commons).
 
 ## OpenTelemetry
 
@@ -314,7 +314,7 @@ Scheduled-job instruments are in [Scheduled jobs](maintenance-jobs.md#openteleme
 
 ## Health check
 
-`GET /health/live` returns `200 ok` before host checks, the HTTPS redirect, sessions and the database. The Docker image runs `tools/healthcheck.py` against `http://127.0.0.1:8000/health/live` as its `HEALTHCHECK`, so Coolify and Docker need no extra config. It does not check Postgres or Redis. In worker mode it always passes. `GET /hosting/v1/health` stays the detailed status endpoint.
+`GET /health/live` returns `200 ok` before host checks, the HTTPS redirect, sessions and the database. The Docker image runs `/usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py` (a root-owned copy of `tools/healthcheck.py`, with an interpreter outside `/app`) against `http://127.0.0.1:8000/health/live` as its `HEALTHCHECK`, so Coolify and Docker need no extra config. It does not check Postgres or Redis. In worker mode it always passes. `GET /hosting/v1/health` stays the detailed status endpoint.
 
 ## Related
 

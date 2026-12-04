@@ -282,6 +282,191 @@ class McpEndpointTests(TestCase):
         self.assertNotIn('meta', payload)
 
     @patch('apps.authapi.authentication.get_jwks_client')
+    def test_approved_ask_write_succeeds_on_mcp_and_direct_rest_refuses_it(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import AccessStatus, App, CompanyHostingAccess
+
+        CompanyHostingAccess.objects.create(company_id=42, status=AccessStatus.APPROVED)
+        token = _agent_token(agent_id=self.agent_id, mcp_access='ask')
+        direct = self.client.post(
+            '/hosting/v1/apps',
+            data=json.dumps({'name': 'ask-direct', 'display_name': 'Direct'}),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+        self.assertIn(direct.status_code, (401, 403), direct.content)
+        self.assertFalse(App.objects.filter(company_id=42, name='ask-direct').exists())
+
+        def _approved(payload, use_mcp_approval_protocol=True):
+            payload['approval_id'] = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            return 'approved'
+
+        from apps.hosting import mcp_views
+
+        with (
+            patch('apps.hosting.mcp_views.approval_state', _approved),
+            patch('apps.hosting.mcp_views.consume_approval', return_value=True),
+        ):
+            mcp_views._server = None
+            response = self._rpc(
+                'tools/call',
+                {
+                    'name': 'hosting_create_apps',
+                    'arguments': {'name': 'ask-created', 'display_name': 'Created'},
+                },
+                token=token,
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        body = json.loads(result['content'][0]['text'])
+        self.assertEqual(body['name'], 'ask-created')
+        self.assertTrue(App.objects.filter(company_id=42, name='ask-created').exists())
+
+    def _rpc_with_approval(self, name, arguments, *, consumed):
+        from apps.hosting import mcp_views
+
+        def _approved(payload, use_mcp_approval_protocol=True):
+            payload['approval_id'] = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            return 'approved'
+
+        token = _agent_token(agent_id=self.agent_id, mcp_access='ask')
+        with (
+            patch('apps.hosting.mcp_views.approval_state', _approved),
+            patch('apps.hosting.mcp_views.consume_approval', return_value=consumed),
+        ):
+            mcp_views._server = None
+            try:
+                return self._rpc(
+                    'tools/call',
+                    {'name': name, 'arguments': arguments},
+                    token=token,
+                )
+            finally:
+                mcp_views._server = None
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_approved_delete_app(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import App
+
+        app = App.objects.create(
+            name='ask-delete',
+            slug='ask-delete',
+            company_id=42,
+            display_name='Delete me',
+            created_by_id=0,
+        )
+        response = self._rpc_with_approval(
+            'hosting_delete_apps',
+            {'app_ref': app.slug},
+            consumed=True,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        self.assertFalse(App.objects.filter(pk=app.pk).exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_approved_create_preview(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import AccessStatus, App, CompanyHostingAccess
+
+        CompanyHostingAccess.objects.create(company_id=42, status=AccessStatus.APPROVED)
+        response = self._rpc_with_approval(
+            'hosting_create_preview',
+            {
+                'display_name': 'Approved preview',
+                'app_version': '1.2.3',
+                'shellui_version': '0.5.0',
+            },
+            consumed=True,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        body = json.loads(result['content'][0]['text'])
+        self.assertTrue(body['slug'])
+        self.assertTrue(App.objects.filter(company_id=42, slug=body['slug']).exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_consume_approval_false_does_not_run_the_write(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.hosting.models import App
+
+        app = App.objects.create(
+            name='ask-kept',
+            slug='ask-kept',
+            company_id=42,
+            display_name='Keep me',
+            created_by_id=0,
+        )
+        response = self._rpc_with_approval(
+            'hosting_delete_apps',
+            {'app_ref': app.slug},
+            consumed=False,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        result = response.json()['result']
+        self.assertTrue(result.get('isError'), result)
+        self.assertTrue(App.objects.filter(pk=app.pk).exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
+    def test_ask_action_rule_requires_a_consumed_approval(self, mock_jwks):
+        mock_jwks.return_value.get_signing_key.return_value = None
+        from apps.actions.models import ActionRule
+
+        token = _agent_token(agent_id=self.agent_id, mcp_access='ask')
+        arguments = {
+            'name': 'Ask hook',
+            'event_type': 'hosting.app.created',
+            'url': 'https://example.com/hooks/ask',
+        }
+        direct = self.client.post(
+            '/api/v1/actions/rules',
+            data=json.dumps(arguments),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+        self.assertIn(direct.status_code, (401, 403), direct.content)
+        self.assertFalse(ActionRule.objects.filter(name='Ask hook').exists())
+
+        from apps.hosting import mcp_views
+
+        with (
+            patch('apps.hosting.mcp_identity.lookup_approval_state', return_value=None),
+            patch('apps.hosting.mcp_views.create_approval_request', return_value={'id': 'abc'}),
+        ):
+            mcp_views._server = None
+            pending = self._rpc(
+                'tools/call',
+                {'name': 'hosting_create_action_rules', 'arguments': arguments},
+                token=token,
+            )
+        self.assertEqual(pending.status_code, 200, pending.content)
+        self.assertTrue(pending.json()['result'].get('isError'))
+        self.assertFalse(ActionRule.objects.filter(name='Ask hook').exists())
+
+        def _approved(payload, use_mcp_approval_protocol=True):
+            payload['approval_id'] = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+            return 'approved'
+
+        with (
+            patch('apps.hosting.mcp_views.approval_state', _approved),
+            patch('apps.hosting.mcp_views.consume_approval', return_value=True),
+        ):
+            mcp_views._server = None
+            approved = self._rpc(
+                'tools/call',
+                {'name': 'hosting_create_action_rules', 'arguments': arguments},
+                token=token,
+            )
+        self.assertEqual(approved.status_code, 200, approved.content)
+        result = approved.json()['result']
+        self.assertFalse(result.get('isError'), result)
+        self.assertTrue(ActionRule.objects.filter(company_id=42, name='Ask hook').exists())
+
+    @patch('apps.authapi.authentication.get_jwks_client')
     def test_ask_mode_requires_approval(self, mock_jwks):
         mock_jwks.return_value.get_signing_key.return_value = None
         token = _agent_token(mcp_access='ask')

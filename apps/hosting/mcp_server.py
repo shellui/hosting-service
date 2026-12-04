@@ -18,6 +18,7 @@ from shellui_django.mcp.server import McpServer
 from shellui_django.mcp.write_gate import decide_write, is_destructive_operation
 
 from apps.hosting.mcp_catalog import normalize_mcp_arguments, published_mcp_tools
+from apps.hosting.mcp_context import reset_mcp_approval_consumed, set_mcp_approval_consumed
 from apps.authapi.mcp_authority import (
     is_exchange_delegated_regional_agent,
     mcp_personal_agent_rejected,
@@ -211,6 +212,7 @@ class HostingMcpServer(McpServer):
         except McpToolArgumentError as exc:
             return JsonResponse(self._error(req_id, -32602, str(exc)))
 
+        consumed_approval = False
         access = str(agent_claims.get('mcp_access') or 'read_only')
         read_level = str(agent_claims.get('mcp_read') or 'safe')
         operation = self._operation(schema, path_template, method)
@@ -308,6 +310,7 @@ class HostingMcpServer(McpServer):
                         {'content': [{'type': 'text', 'text': decision.reason or 'Forbidden'}], 'isError': True},
                     )
                 )
+            consumed_approval = True
         # Destructive tools stay ``allowed=False`` after a consumed approval. Do not apply that
         # flag again once the approval block has granted the call.
         elif not decision.allowed:
@@ -318,36 +321,41 @@ class HostingMcpServer(McpServer):
                 )
             )
 
-        inner_kwargs = _dispatch_kwargs(
-            method,
-            arguments if isinstance(arguments, dict) else {},
-            request.META.get('HTTP_AUTHORIZATION', ''),
-        )
-        drf_request = self._factory.generic(method, resolved_path, **inner_kwargs)
-        self._attach_request_principal(drf_request, request, agent_claims)
+        approval_token = set_mcp_approval_consumed(True) if consumed_approval else None
         try:
-            match = resolve(resolved_path, urlconf=self.urlconf)
-        except Resolver404:
-            return JsonResponse(self._error(req_id, -32602, 'Tool path did not resolve'))
-        response = match.func(drf_request, *match.args, **match.kwargs)
-        status_code = getattr(response, 'status_code', 500)
-        try:
-            data = response.data  # type: ignore[attr-defined]
-        except AttributeError:
-            data = {'detail': 'ok'}
-        read_sensitive = read_level == 'sensitive'
-        redacted = _public_tool_payload(
-            data,
-            read_sensitive=read_sensitive,
-            markers=response_markers,
-            tool_name=tool_name,
-        )
-        return JsonResponse(
-            self._result(
-                req_id,
-                {
-                    'content': [{'type': 'text', 'text': json.dumps(redacted, cls=DjangoJSONEncoder)}],
-                    'isError': not (200 <= int(status_code) <= 299),
-                },
+            inner_kwargs = _dispatch_kwargs(
+                method,
+                arguments if isinstance(arguments, dict) else {},
+                request.META.get('HTTP_AUTHORIZATION', ''),
             )
-        )
+            drf_request = self._factory.generic(method, resolved_path, **inner_kwargs)
+            self._attach_request_principal(drf_request, request, agent_claims)
+            try:
+                match = resolve(resolved_path, urlconf=self.urlconf)
+            except Resolver404:
+                return JsonResponse(self._error(req_id, -32602, 'Tool path did not resolve'))
+            response = match.func(drf_request, *match.args, **match.kwargs)
+            status_code = getattr(response, 'status_code', 500)
+            try:
+                data = response.data  # type: ignore[attr-defined]
+            except AttributeError:
+                data = {'detail': 'ok'}
+            read_sensitive = read_level == 'sensitive'
+            redacted = _public_tool_payload(
+                data,
+                read_sensitive=read_sensitive,
+                markers=response_markers,
+                tool_name=tool_name,
+            )
+            return JsonResponse(
+                self._result(
+                    req_id,
+                    {
+                        'content': [{'type': 'text', 'text': json.dumps(redacted, cls=DjangoJSONEncoder)}],
+                        'isError': not (200 <= int(status_code) <= 299),
+                    },
+                )
+            )
+        finally:
+            if approval_token is not None:
+                reset_mcp_approval_consumed(approval_token)

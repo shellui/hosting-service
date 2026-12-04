@@ -9,9 +9,9 @@ The production image on Docker Hub is:
 - **Base**: `python:3.14-slim`
 - **Port**: 8000
 - **Entrypoint**: `/app/tools/docker-entrypoint.sh`
-- **App user**: `appuser` (non-root)
+- **App user**: `appuser` for Gunicorn and Celery
 
-After preparing `/app/data` as root, the entrypoint runs migrations, Gunicorn, and a Celery worker as `appuser`.
+The entrypoint stays root only to `chown` `/app/data`, then `exec`s itself through `setpriv --no-new-privs` so PID 1 is `appuser` and cannot gain new privileges. Migrations, Gunicorn, and Celery run as that user. The image has no `USER` instruction, so a root-owned Coolify volume can still be chowned. Trivy `DS-0002` stays open because the image user is unset. The image healthcheck is `/usr/local/bin/python3 -I /usr/local/libexec/shellui-healthcheck.py`. The interpreter and the script are outside `/app` and owned by root. It passes as root and as a non-root uid.
 
 ## Run the image
 

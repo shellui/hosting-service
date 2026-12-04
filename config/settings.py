@@ -341,10 +341,12 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     # Inside SecurityMiddleware so hosted-app COOP is set before its setdefault.
     'apps.hosting.middleware.HostedAppNavigationPolicyMiddleware',
+    # Outside the serve middleware. Serve returns the app-host response without
+    # calling get_response, so the logger has to wrap it to see that response.
+    # The row stores the path only, and record_hosted_request keeps the per-app cap.
+    'apps.hosting.middleware.HostedAppRequestLogMiddleware',
     # App subdomains → hosted site for all paths (before admin/API URLConf).
     'apps.hosting.middleware.HostedAppServeMiddleware',
-    # After the response is built on app hosts, record a bounded access log row.
-    'apps.hosting.middleware.HostedAppRequestLogMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
