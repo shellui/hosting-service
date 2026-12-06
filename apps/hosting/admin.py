@@ -1,8 +1,11 @@
 from django.contrib import admin
 
+from config.admin_login import AdminLoginForm
+
 from .models import App, CompanyHostingAccess, DeployToken, Deployment
 from .services import delete_app
 
+admin.site.login_form = AdminLoginForm
 admin.site.register(CompanyHostingAccess)
 admin.site.register(Deployment)
 
