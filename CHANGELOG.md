@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.14.5] - 2026-12-06
+
+### ✨ Feature
+
+- With `ADMIN_SSO_CLIENT_ID` set, `ADMIN_SSO_ONLY=true` makes `/admin/` Connect with Shellui and nothing else. The username and password form is not shown, a posted password is refused, and a staff session that the Shellui sign-in did not create is signed out. The admin session lasts 1 hour. Unset, nothing changes. Without a client ID the local form is back, which is the break-glass path.
+- `ADMIN_SSO_TOKEN_BASE_URL` sends the sign-in code exchange to an internal identity URL, for a service on the same host as identity whose public identity URL cannot be reached from it. Needs `shellui-django` 0.10.4. No new migration.
+
 ## [0.14.4] - 2026-12-04
 
 ### 🔒 Security

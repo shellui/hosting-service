@@ -1,0 +1,10 @@
+{% extends "admin/login.html" %}
+{% load shellui_admin_sso %}
+{% block content %}
+{% shellui_admin_sso_url next as sso_url %}
+{% if sso_url and form.sso_only %}
+{% include "shellui_admin_sso/connect.html" %}
+{% else %}
+{{ block.super }}
+{% endif %}
+{% endblock %}
