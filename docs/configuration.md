@@ -263,10 +263,16 @@ Leave `ROOT_REDIRECT_URL` empty when this process should show the hosting landin
 | `ADMIN_SSO_ISSUER` | `https://id.shellui.com` |
 | `ADMIN_SSO_JWKS` | empty |
 | `ADMIN_SSO_REDIRECT_URI` | empty |
+| `ADMIN_SSO_TOKEN_BASE_URL` | empty |
+| `ADMIN_SSO_ONLY` | `false` |
 
 With `ADMIN_SSO_CLIENT_ID` and `ADMIN_SSO_CLIENT_SECRET` set, `/admin/` shows **Connect with Shellui** first. Staff sign in on identity with their email, password and authenticator code, and the service checks the RS256 `id_token` (issuer, audience, nonce, `amr` with `otp`, and `is_staff` or `is_superuser`). Users are matched by identity subject. Staff flags follow identity on every sign-in. The username and password form stays below the button for accounts made with `createsuperuser`. Without a client ID only that form is shown.
 
-Register the service on identity as an `OIDC_CLIENTS` entry with `"shellui_staff_admin": true` and the redirect URI `https://<service host>/admin/sso/callback/`. `ADMIN_SSO_ISSUER` is the identity origin, `https://id.shellui.com` by default. `ADMIN_SSO_JWKS` pins its JWKS on one line. Empty fetches `{issuer}/.well-known/jwks.json`. Set `ADMIN_SSO_REDIRECT_URI` in production to the registered callback URL, so it does not depend on the `Host` header or proxy settings. An identity superuser is a superuser here too. Run `migrate`. It adds `shellui_admin_sso_adminssolink` and `shellui_admin_sso_adminssosession`. See `docs/admin-sso.md` in [shellui-django](https://github.com/shellui/django-commons).
+Register the service on identity as an `OIDC_CLIENTS` entry with `"shellui_staff_admin": true` and the redirect URI `https://<service host>/admin/sso/callback/`. `ADMIN_SSO_ISSUER` is the identity origin, `https://id.shellui.com` by default. `ADMIN_SSO_JWKS` pins its JWKS on one line. Empty fetches `{issuer}/.well-known/jwks.json`. Set `ADMIN_SSO_REDIRECT_URI` in production to the registered callback URL, so it does not depend on the `Host` header or proxy settings. An identity superuser is a superuser here too. `ADMIN_SSO_TOKEN_BASE_URL` is the identity base URL for the code exchange only (`http://identity:8000` on a host where the public identity URL cannot be reached from the service). The authorize redirect and the `iss` check keep using `ADMIN_SSO_ISSUER`. Pin `ADMIN_SSO_JWKS` too in that case, since an empty value fetches the keys from the public issuer URL.
+
+With `ADMIN_SSO_ONLY=true` and a client ID, `/admin/` is **Connect with Shellui** and nothing else. The password form is not shown, a posted password is refused, and a staff session that did not come from the Shellui sign-in is signed out, so a local `createsuperuser` account cannot open the admin. Only an account that is staff on identity gets in. The admin session lasts 1 hour. Without a client ID, or with the flag off, the local form is shown. Removing the client ID is the break-glass path when identity is down.
+
+Run `migrate`. It adds `shellui_admin_sso_adminssolink` and `shellui_admin_sso_adminssosession`. See `docs/admin-sso.md` in [shellui-django](https://github.com/shellui/django-commons).
 
 ## OpenTelemetry
 

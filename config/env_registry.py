@@ -158,6 +158,8 @@ OPTIONAL = (
     Var('ADMIN_SSO_ISSUER', 'https://id.shellui.com'),
     Var('ADMIN_SSO_JWKS', ''),
     Var('ADMIN_SSO_REDIRECT_URI', ''),
+    Var('ADMIN_SSO_TOKEN_BASE_URL', '', 'Internal identity URL for the code exchange only, e.g. http://identity:8000'),
+    Var('ADMIN_SSO_ONLY', 'false', 'true: Connect with Shellui only, no password form. Needs ADMIN_SSO_CLIENT_ID'),
 )
 
 

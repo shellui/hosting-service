@@ -77,6 +77,7 @@ Django admin is cross-tenant. It uses local Django users, not the JWT company sc
 - Expose `/admin/` on an internal hostname or a VPN, not on the public apex
 - Require MFA for staff at the identity provider that signs them into admin
 - Set `DJANGO_ADMIN_ENABLED=false` to remove the admin routes when you do not use them
+- Set `ADMIN_SSO_ONLY=true` with `ADMIN_SSO_CLIENT_ID` to refuse password sign-in on `/admin/`: only a Shellui staff account gets in, for 1 hour
 
 ## Trusted proxies and client IP
 

@@ -247,9 +247,15 @@ SHELLUI_ADMIN_SSO = admin_sso_from_env(
         'ADMIN_SSO_ISSUER': os.getenv('ADMIN_SSO_ISSUER', ''),
         'ADMIN_SSO_JWKS': os.getenv('ADMIN_SSO_JWKS', ''),
         'ADMIN_SSO_REDIRECT_URI': os.getenv('ADMIN_SSO_REDIRECT_URI', ''),
+        'ADMIN_SSO_TOKEN_BASE_URL': os.getenv('ADMIN_SSO_TOKEN_BASE_URL', ''),
     },
     debug=DEBUG,
 )
+# With a client ID, true turns the username and password form off: Connect with Shellui only.
+ADMIN_SSO_ONLY = _env_bool('ADMIN_SSO_ONLY', False)
+if ADMIN_SSO_ONLY:
+    # The admin session lasts 1 hour, since no back-channel logout ends it when staff is removed on identity.
+    ADMIN_SSO_SESSION_AGE = 3600
 
 # Shellui Actions (webhook outbox)
 ACTIONS_OUTBOX_MAX_ATTEMPTS = _env_int('ACTIONS_OUTBOX_MAX_ATTEMPTS', 8)
@@ -353,6 +359,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'config.admin_login.AdminSsoOnlyMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
