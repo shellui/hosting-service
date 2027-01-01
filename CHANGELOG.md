@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🔒 Security
+
+- Django 6.1.4 fixes CVE-2026-132092 (critical SQL injection in range and in lookups), CVE-2026-124827 (high), CVE-2026-132809, CVE-2026-125673, CVE-2026-127929, CVE-2026-119642, and CVE-2026-115868. `shellui-django` 0.10.4 still pins Django 6.1.3, so this service overrides that pin until the library catches up.
+
 ## [0.14.5] - 2026-12-06
 
 ### ✨ Feature
